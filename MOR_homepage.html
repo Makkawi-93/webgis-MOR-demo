@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mercato Ortofrutticolo del Roero – MOR</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { box-sizing:border-box; margin:0; padding:0; }
+        html, body { width:100%; font-family:Arial,sans-serif; background:#ffffff; color:#1a1a1a; }
+
+        /* NAVBAR */
+        nav { width:100%; height:56px; background:#fff; border-bottom:1px solid #e0e0e0; display:flex; align-items:center; padding:0 40px; position:sticky; top:0; z-index:1000; }
+        .nav-logo-box { width:48px; height:36px; background:#ccc; border-radius:4px; margin-right:32px; flex-shrink:0; }
+        .nav-links { display:flex; align-items:center; gap:32px; flex:1; }
+        .nav-link { font-size:14px; color:#1a1a1a; text-decoration:none; background:none; border:none; cursor:pointer; font-family:Arial,sans-serif; }
+        .nav-link:hover { text-decoration:underline; }
+        .nav-lang { display:flex; gap:8px; margin-left:auto; }
+        .lang-btn { font-size:14px; color:#1a1a1a; background:none; border:none; cursor:pointer; font-family:Arial,sans-serif; }
+        .lang-btn.active { font-weight:700; }
+
+        /* HERO SLIDER */
+        .hero-slider { position:relative; height:calc(100vh - 56px); overflow:hidden; }
+        .slide { display:none; grid-template-columns:1fr 1.4fr; height:100%; }
+        .slide.active { display:grid; }
+        .slide-content { padding:60px 48px; display:flex; flex-direction:column; justify-content:center; gap:20px; }
+        .slide-title { font-size:28px; font-weight:700; line-height:1.3; }
+        .slide-desc { font-size:14px; color:#444; line-height:1.7; max-width:340px; }
+        .slide-btn { font-size:14px; color:#1a1a1a; background:none; border:none; cursor:pointer; font-family:Arial,sans-serif; text-align:left; padding:0; text-decoration:underline; width:fit-content; }
+        .slide-btn:hover { opacity:0.6; }
+        /* Hero image — rounded corners, margin, shadow */
+        .slide-image {
+            background:#d9d9d9;
+            height:100%;
+            margin:24px 24px 24px 0;
+            border-radius:16px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+            overflow:hidden;
+        }
+        /* Arrows — larger, cleaner, better shadow */
+        .slider-arrow {
+            position:absolute; top:50%; transform:translateY(-50%);
+            background:#ffffff;
+            border:1px solid #e0e0e0;
+            border-radius:50%;
+            width:44px; height:44px;
+            display:flex; align-items:center; justify-content:center;
+            cursor:pointer; font-size:20px; z-index:10;
+            user-select:none;
+            box-shadow:0 2px 8px rgba(0,0,0,0.12);
+            transition: box-shadow 0.2s, background 0.2s;
+        }
+        .slider-arrow:hover { background:#f5f5f5; box-shadow:0 4px 16px rgba(0,0,0,0.18); }
+        .slider-arrow.left { left:20px; }
+        .slider-arrow.right { right:20px; }
+        /* Dots — wider active dot */
+        .slider-dots { position:absolute; bottom:24px; left:50%; transform:translateX(-50%); display:flex; gap:10px; z-index:10; align-items:center; }
+        .dot { width:8px; height:8px; border-radius:50%; background:#cccccc; cursor:pointer; transition: all 0.25s; }
+        .dot.active { background:#1a1a1a; width:24px; border-radius:4px; }
+
+        /* SECTIONS */
+        .section-title { font-size:26px; font-weight:700; text-align:center; margin-bottom:48px; }
+
+        /* GLOBAL CONTENT WRAPPER — caps width at 1100px, centered */
+        .container { max-width:1100px; margin:0 auto; width:100%; }
+
+        /* STATISTICS */
+        .stats-section { padding:72px 40px; background:#fff; border-top:1px solid #e8e8e8; }
+        .stats-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; }
+        /* Stat card — rounded, bordered, shadow */
+        .stat-card {
+            display:flex; flex-direction:column; gap:16px;
+            background:#ffffff;
+            border:1px solid #e8e8e8;
+            border-radius:14px;
+            padding:20px;
+            box-shadow:0 2px 12px rgba(0,0,0,0.06);
+            transition: box-shadow 0.2s;
+        }
+        .stat-card:hover { box-shadow:0 4px 20px rgba(0,0,0,0.11); }
+        .stat-card-label { font-size:13px; color:#444; font-weight:500; }
+        /* Image placeholder inside card — rounded */
+        .stat-card-image { width:100%; aspect-ratio:4/3; background:#d9d9d9; border-radius:10px; }
+
+        /* FEATURES */
+        .features-section { padding:72px 40px; background:#f9f9f9; border-top:1px solid #e8e8e8; }
+        .features-subtitle { font-size:15px; color:#555; text-align:center; margin-top:-32px; margin-bottom:48px; }
+        .features-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:20px; }
+        /* Feature card — white background, rounded, border, shadow */
+        .feature-card {
+            background:#ffffff;
+            border:1px solid #e0e0e0;
+            border-radius:14px;
+            padding:28px 22px;
+            display:flex; flex-direction:column; gap:16px;
+            min-height:220px;
+            box-shadow:0 2px 12px rgba(0,0,0,0.06);
+            transition: box-shadow 0.2s, transform 0.2s;
+        }
+        .feature-card:hover { box-shadow:0 6px 24px rgba(0,0,0,0.12); transform:translateY(-2px); }
+        .feature-card-title { font-size:13px; font-weight:700; margin-bottom:6px; }
+        .feature-card-text { font-size:13px; color:#1a1a1a; line-height:1.6; flex:1; }
+        .feature-card-link { font-size:13px; color:#1a1a1a; text-decoration:underline; cursor:pointer; background:none; border:none; font-family:Arial,sans-serif; padding:0; text-align:left; }
+        .feature-card-link:hover { opacity:0.7; }
+
+        /* MAP SECTION */
+        .map-section { background:#fff; border-top:1px solid #e8e8e8; padding:48px 0 60px 0; }
+        .map-section-header { text-align:center; margin-bottom:24px; padding:0 40px; }
+        .map-section-title { font-size:20px; font-weight:700; margin-bottom:8px; }
+        .map-explore-btn { font-size:14px; color:#1a1a1a; text-decoration:underline; cursor:pointer; background:none; border:none; font-family:Arial,sans-serif; padding:0; }
+        .map-explore-btn:hover { opacity:0.6; }
+        /* Map wrapper — padded, rounded, shadowed container */
+        .map-wrapper {
+            position:relative;
+            width:calc(100% - 80px);
+            max-width:1100px;
+            margin:0 auto;
+            border-radius:16px;
+            overflow:hidden;
+            border:1px solid #e0e0e0;
+            box-shadow:0 4px 24px rgba(0,0,0,0.10);
+        }
+        #preview-map { width:100%; height:520px; }
+        .map-banner {
+            position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+            background:rgba(255,255,255,0.95);
+            border:1px solid #e0e0e0;
+            border-radius:8px;
+            padding:10px 20px;
+            font-size:13px; z-index:500;
+            white-space:nowrap; pointer-events:none;
+            box-shadow:0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        /* PARTNERS */
+        .partners-section { padding:48px 40px; border-top:1px solid #e8e8e8; }
+        .partners-title { font-size:18px; font-weight:700; text-align:center; margin-bottom:32px; }
+        .partners-grid { display:flex; justify-content:center; align-items:center; gap:48px; flex-wrap:wrap; }
+        /* Partner logo — rounded, border */
+        .partner-logo {
+            width:120px; height:56px;
+            background:#d9d9d9;
+            border-radius:10px;
+            border:1px solid #e0e0e0;
+        }
+
+        /* CONTACT */
+        .contact-section { padding:48px 40px; border-top:1px solid #e8e8e8; }
+        .contact-title { font-size:16px; font-weight:700; margin-bottom:20px; }
+        .contact-form { display:flex; flex-direction:column; gap:12px; max-width:320px; }
+        /* Input fields — rounded, border on focus */
+        .contact-input {
+            width:100%; padding:12px 14px;
+            background:#f5f5f5;
+            border:1px solid #e0e0e0;
+            border-radius:8px;
+            font-size:13px; font-family:Arial,sans-serif; color:#1a1a1a; outline:none;
+            transition: border-color 0.2s;
+        }
+        .contact-input:focus { border-color:#1a1a1a; background:#fff; }
+        .contact-input::placeholder { color:#888; }
+        .contact-textarea {
+            width:100%; padding:12px 14px;
+            background:#f5f5f5;
+            border:1px solid #e0e0e0;
+            border-radius:8px;
+            font-size:13px; font-family:Arial,sans-serif; color:#1a1a1a; outline:none;
+            height:130px; resize:none;
+            transition: border-color 0.2s;
+        }
+        .contact-textarea:focus { border-color:#1a1a1a; background:#fff; }
+        .contact-textarea::placeholder { color:#888; }
+        .contact-submit {
+            width:100%; padding:12px 14px;
+            background:#1a1a1a; color:#fff;
+            border:none; border-radius:8px;
+            font-size:13px; font-weight:700; font-family:Arial,sans-serif; cursor:pointer;
+            transition: background 0.2s;
+        }
+        .contact-submit:hover { background:#444; }
+
+        /* FOOTER */
+        footer { background:#d9d9d9; padding:20px 40px; text-align:center; font-size:13px; }
+
+        /* ── OVERLAY PAGES ── */
+        .overlay-page {
+            display:none;
+            position:fixed; inset:0;
+            background:#ffffff;
+            z-index:9999;
+            flex-direction:column;
+            align-items:center;
+            justify-content:center;
+            gap:20px;
+        }
+        .overlay-page.open { display:flex; }
+
+        /* Coming soon */
+        .overlay-title { font-size:22px; font-weight:700; text-align:center; }
+        .overlay-sub { font-size:15px; color:#666; text-align:center; max-width:400px; line-height:1.6; }
+        .overlay-back { font-size:14px; color:#1a1a1a; text-decoration:underline; cursor:pointer; background:none; border:none; font-family:Arial,sans-serif; margin-top:8px; }
+        .overlay-back:hover { opacity:0.6; }
+
+        /* WebGIS full page */
+        #webgis-overlay iframe {
+            width:100%;
+            height:100%;
+            border:none;
+        }
+        #webgis-overlay {
+            flex-direction:column;
+            padding:0;
+        }
+        .webgis-topbar {
+            width:100%;
+            height:44px;
+            background:#1a1a1a;
+            display:flex;
+            align-items:center;
+            padding:0 20px;
+            gap:16px;
+            flex-shrink:0;
+            z-index:10;
+        }
+        .webgis-topbar-title { color:#fff; font-size:13px; font-weight:700; flex:1; }
+        .webgis-close { color:#fff; background:none; border:1px solid #555; border-radius:4px; padding:4px 12px; font-size:12px; cursor:pointer; font-family:Arial,sans-serif; }
+        .webgis-close:hover { background:#333; }
+        .webgis-frame-wrap { flex:1; width:100%; overflow:hidden; }
+
+        /* LANGUAGE */
+        [data-lang] { display:none; }
+        body.lang-it [data-lang="it"] { display:inline; }
+        body.lang-en [data-lang="en"] { display:inline; }
+    </style>
+</head>
+<body class="lang-en">
+
+<!-- ══════════════════════════════════════
+     OVERLAY 1 — COMING SOON
+     Shows when Explore or View is clicked
+════════════════════════════════════════ -->
+<div class="overlay-page" id="coming-soon-overlay">
+    <div class="overlay-title">
+        <span data-lang="it">Pagina in arrivo</span>
+        <span data-lang="en">Page will be added later</span>
+    </div>
+    <div class="overlay-sub">
+        <span data-lang="it">Questa sezione è in fase di sviluppo e sarà disponibile a breve.</span>
+        <span data-lang="en">This section is currently under development and will be available soon.</span>
+    </div>
+    <button class="overlay-back" onclick="closeOverlay('coming-soon-overlay')">
+        ← <span data-lang="it">Torna alla Home</span><span data-lang="en">Back to Home</span>
+    </button>
+</div>
+
+<!-- ══════════════════════════════════════
+     OVERLAY 2 — FULL WEBGIS MAP
+     Shows when "Start exploring now" clicked
+     Loads webgis/index.html inside an iframe
+════════════════════════════════════════ -->
+<div class="overlay-page" id="webgis-overlay">
+    <div class="webgis-topbar">
+        <span class="webgis-topbar-title">
+            <span data-lang="it">MOR — Mappa WebGIS Interattiva</span>
+            <span data-lang="en">MOR — Interactive WebGIS Map</span>
+        </span>
+        <button class="webgis-close" onclick="closeOverlay('webgis-overlay')">
+            ✕ <span data-lang="it">Chiudi</span><span data-lang="en">Close</span>
+        </button>
+    </div>
+    <div class="webgis-frame-wrap">
+        <iframe id="webgis-iframe" src="" allowfullscreen></iframe>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+
+<!-- NAVBAR -->
+<nav>
+    <div class="nav-logo-box"></div>
+    <div class="nav-links">
+        <a class="nav-link" href="#">Home</a>
+        <a class="nav-link" href="#statistics"><span data-lang="it">Statistiche</span><span data-lang="en">Statistics</span></a>
+        <a class="nav-link" href="#features"><span data-lang="it">Funzionalità</span><span data-lang="en">Features</span></a>
+        <a class="nav-link" href="#map"><span data-lang="it">Mappa</span><span data-lang="en">Map</span></a>
+        <a class="nav-link" href="#contact"><span data-lang="it">Contatti</span><span data-lang="en">Contact Us</span></a>
+    </div>
+    <div class="nav-lang">
+        <button class="lang-btn" onclick="setLang('it')">IT</button>
+        <button class="lang-btn active" onclick="setLang('en')">EN</button>
+    </div>
+</nav>
+
+<!-- HERO SLIDER -->
+<div class="hero-slider">
+
+    <div class="slide active">
+        <div class="slide-content">
+            <h1 class="slide-title">Mercato Ortofrutticolo del Roero &nbsp;(MOR)</h1>
+            <p class="slide-desc">
+                <span data-lang="it">Mercato Agricolo del Roero porta i dati orticoli in vita attraverso Asti e Cuneo. Scopri dove si muovono i prodotti, dove il turismo incontra l'agricoltura, e dove cresce l'opportunità.</span>
+                <span data-lang="en">Mercato Agricolo del Roero brings horticultural data to life across Asti and Cuneo. See where products move, where tourism meets farming, and where opportunity grows.</span>
+            </p>
+            <button class="slide-btn" onclick="openOverlay('coming-soon-overlay')">
+                <span data-lang="it">Esplora</span><span data-lang="en">Explore</span>
+            </button>
+        </div>
+        <div class="slide-image"></div>
+    </div>
+
+    <div class="slide">
+        <div class="slide-content">
+            <h1 class="slide-title"><span data-lang="it">Dati in Tempo Reale</span><span data-lang="en">Real-Time Data</span></h1>
+            <p class="slide-desc">
+                <span data-lang="it">Accedi ai flussi di dati aggiornati su produzione, trasporti e mercati orticoli di Asti e Cuneo.</span>
+                <span data-lang="en">Access up-to-date data flows on production, transport and horticultural markets across Asti and Cuneo.</span>
+            </p>
+            <button class="slide-btn" onclick="openOverlay('coming-soon-overlay')">
+                <span data-lang="it">Esplora</span><span data-lang="en">Explore</span>
+            </button>
+        </div>
+        <div class="slide-image"></div>
+    </div>
+
+    <div class="slide">
+        <div class="slide-content">
+            <h1 class="slide-title"><span data-lang="it">Connetti Produttori e Mercati</span><span data-lang="en">Connect Producers & Markets</span></h1>
+            <p class="slide-desc">
+                <span data-lang="it">Visualizza le connessioni tra produttori locali, comuni e filiere turistiche della regione Piemonte.</span>
+                <span data-lang="en">Visualize connections between local producers, municipalities and tourism supply chains across Piemonte.</span>
+            </p>
+            <button class="slide-btn" onclick="openOverlay('coming-soon-overlay')">
+                <span data-lang="it">Esplora</span><span data-lang="en">Explore</span>
+            </button>
+        </div>
+        <div class="slide-image"></div>
+    </div>
+
+    <div class="slider-arrow left" onclick="changeSlide(-1)">&#8592;</div>
+    <div class="slider-arrow right" onclick="changeSlide(1)">&#8594;</div>
+    <div class="slider-dots">
+        <div class="dot active" onclick="goToSlide(0)"></div>
+        <div class="dot" onclick="goToSlide(1)"></div>
+        <div class="dot" onclick="goToSlide(2)"></div>
+    </div>
+</div>
+
+<!-- STATISTICS -->
+<section class="stats-section" id="statistics">
+  <div class="container">
+    <h2 class="section-title"><span data-lang="it">Ciò che cresce qui conta</span><span data-lang="en">What grows here matters</span></h2>
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-card-label"><span data-lang="it">Produttori attivi</span><span data-lang="en">Active producers</span></div>
+            <div class="stat-card-image"></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-card-label"><span data-lang="it">Ettari in coltivazione</span><span data-lang="en">Hectares under cultivation</span></div>
+            <div class="stat-card-image"></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-card-label"><span data-lang="it">Varietà di frutta principali</span><span data-lang="en">Primary fruit varieties</span></div>
+            <div class="stat-card-image"></div>
+        </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features-section" id="features">
+  <div class="container">
+    <h2 class="section-title"><span data-lang="it">Vedi il quadro completo</span><span data-lang="en">See the full picture</span></h2>
+    <p class="features-subtitle"><span data-lang="it">Ogni layer rivela qualcosa di essenziale sulla produzione</span><span data-lang="en">Each layer reveals something essential about production</span></p>
+    <div class="features-grid">
+        <div class="feature-card">
+            <div class="feature-card-text">
+                <div class="feature-card-title"><span data-lang="it">Impianti Fotovoltaici</span><span data-lang="en">Photovoltaic Plants</span></div>
+                <span data-lang="it">Terreni e fabbricati disponibili per impianti fotovoltaici. Individua le aree idonee per lo sviluppo di energia rinnovabile.</span>
+                <span data-lang="en">Land and buildings available for photovoltaic plants. Find available sites for renewable energy development.</span>
+            </div>
+            <button class="feature-card-link" onclick="openOverlay('coming-soon-overlay')"><span data-lang="it">Visualizza</span><span data-lang="en">View</span></button>
+        </div>
+        <div class="feature-card">
+            <div class="feature-card-text">
+                <div class="feature-card-title"><span data-lang="it">Flussi Origine-Destinazione</span><span data-lang="en">Origin-Destination Flows</span></div>
+                <span data-lang="it">Flussi origine-destinazione dei prodotti. Traccia il movimento tra i comuni con dati storici.</span>
+                <span data-lang="en">Origin-destination flows of products. Track movement between municipalities with historical data.</span>
+            </div>
+            <button class="feature-card-link" onclick="openOverlay('coming-soon-overlay')"><span data-lang="it">Visualizza</span><span data-lang="en">View</span></button>
+        </div>
+        <div class="feature-card">
+            <div class="feature-card-text">
+                <div class="feature-card-title"><span data-lang="it">Filiere Turistiche</span><span data-lang="en">Tourism Supply Chains</span></div>
+                <span data-lang="it">Filiere turistiche e zone agri-turistiche. Individua le aree dove l'agricoltura incontra l'economia del visitatore.</span>
+                <span data-lang="en">Tourism supply chains and agri-zones. Identify where agriculture meets the visitor economy.</span>
+            </div>
+            <button class="feature-card-link" onclick="openOverlay('coming-soon-overlay')"><span data-lang="it">Visualizza</span><span data-lang="en">View</span></button>
+        </div>
+        <div class="feature-card">
+            <div class="feature-card-text">
+                <div class="feature-card-title"><span data-lang="it">Tracciamento Veicoli</span><span data-lang="en">Vehicle Tracking</span></div>
+                <span data-lang="it">Tracciamento veicoli in tempo reale con sensori. Monitora i percorsi GPS del trasporto orticolo.</span>
+                <span data-lang="en">Real-time vehicle tracking with sensors. Monitor GPS routes of horticultural transport.</span>
+            </div>
+            <button class="feature-card-link" onclick="openOverlay('coming-soon-overlay')"><span data-lang="it">Visualizza</span><span data-lang="en">View</span></button>
+        </div>
+    </div>
+  </div>
+</section>
+
+<!-- MAP SECTION -->
+<section class="map-section" id="map">
+    <div class="container">
+        <div class="map-section-header">
+            <div class="map-section-title"><span data-lang="it">Mappa WebGIS Interattiva</span><span data-lang="en">Interactive WebGIS Map</span></div>
+            <button class="map-explore-btn" onclick="openWebGIS()">
+                <span data-lang="it">Inizia ad esplorare → filtri, misure e selezione</span>
+                <span data-lang="en">Start exploring now → filters, measure & selection</span>
+            </button>
+        </div>
+    </div>
+    <div class="map-wrapper">
+        <div id="preview-map"></div>
+        <div class="map-banner">
+            <span data-lang="it">🔍 Per filtri, misure e selezione → clicca "Inizia ad esplorare"</span>
+            <span data-lang="en">🔍 For filters, measure & selection → click "Start exploring now"</span>
+        </div>
+    </div>
+</section>
+
+<!-- PARTNERS -->
+<section class="partners-section">
+  <div class="container">
+    <div class="partners-title"><span data-lang="it">I Nostri Partner</span><span data-lang="en">Our Partners</span></div>
+    <div class="partners-grid">
+        <div class="partner-logo"></div>
+        <div class="partner-logo"></div>
+        <div class="partner-logo"></div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="contact-section" id="contact">
+  <div class="container">
+    <div class="contact-title"><span data-lang="it">Contattaci</span><span data-lang="en">Contact Us</span></div>
+    <div class="contact-form">
+        <input class="contact-input" type="text" placeholder="Name">
+        <input class="contact-input" type="email" placeholder="Email">
+        <textarea class="contact-textarea" placeholder="Message"></textarea>
+        <button class="contact-submit"><span data-lang="it">Invia</span><span data-lang="en">Submit</span></button>
+    </div>
+  </div>
+</section>
+
+<footer>Copy rights © 2026 MOR.</footer>
+
+<script>
+    /* ── LANGUAGE ── */
+    function setLang(lang) {
+        document.body.className = 'lang-' + lang;
+        document.querySelectorAll('.lang-btn').forEach(function(b){
+            b.classList.toggle('active', b.textContent.toLowerCase() === lang);
+        });
+    }
+
+    /* ── OVERLAYS ──
+       All overlays stay inside the same HTML file.
+       No window.open(), no file:// path issues.
+       Works 100% locally without any server.
+    */
+    function openOverlay(id) {
+        document.getElementById(id).classList.add('open');
+    }
+
+    function closeOverlay(id) {
+        document.getElementById(id).classList.remove('open');
+        // If closing webgis overlay, clear the iframe src to stop loading
+        if(id === 'webgis-overlay') {
+            document.getElementById('webgis-iframe').src = '';
+        }
+    }
+
+    /* ── OPEN WEBGIS ──
+       Loads webgis/index.html inside the iframe overlay.
+       IMPORTANT: this only works when the folder structure is:
+         MOR/
+           MOR_homepage.html   ← this file
+           webgis/
+             index.html        ← your QGIS export
+             data/
+             js/
+             css/
+    */
+    function openWebGIS() {
+        document.getElementById('webgis-iframe').src = 'webgis/index.html';
+        openOverlay('webgis-overlay');
+    }
+
+    /* ── HERO SLIDER ── */
+    var currentSlide = 0;
+    var slides = document.querySelectorAll('.slide');
+    var dots   = document.querySelectorAll('.dot');
+
+    function goToSlide(n) {
+        slides[currentSlide].classList.remove('active');
+        dots[currentSlide].classList.remove('active');
+        currentSlide = (n + slides.length) % slides.length;
+        slides[currentSlide].classList.add('active');
+        dots[currentSlide].classList.add('active');
+    }
+    function changeSlide(dir) { goToSlide(currentSlide + dir); }
+    setInterval(function(){ changeSlide(1); }, 5000);
+
+    /* ── PREVIEW MAP ── */
+    var previewMap = L.map('preview-map', {
+        center: [44.5, 7.9],
+        zoom: 9,
+        zoomControl: true,
+        scrollWheelZoom: true,
+        dragging: true,
+        doubleClickZoom: true
+    });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(previewMap);
+
+    setLang('en');
+</script>
+</body>
+</html>
